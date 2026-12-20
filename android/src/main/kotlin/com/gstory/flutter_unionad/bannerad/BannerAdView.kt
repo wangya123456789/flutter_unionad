@@ -3,6 +3,7 @@ package com.gstory.flutter_unionad.bannerad
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import com.bytedance.sdk.openadsdk.*
@@ -107,8 +108,16 @@ internal class BannerAdView(
         bindDislike()
         mContainer.removeAllViews()
         bannerAdView = mBannerAd?.expressAdView
-        if (bannerAdView != null) mBannerAd?.render()
-        mContainer.addView(bannerAdView)
+        if (bannerAdView != null) {
+            mBannerAd?.render()
+            // 使用 MATCH_PARENT 避免轮播切换过渡态时因 WRAP_CONTENT 塌陷为极小尺寸
+            val layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            )
+            mContainer.addView(bannerAdView, layoutParams)
+        }
     }
 
     private fun bindAdListener() {

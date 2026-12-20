@@ -106,14 +106,12 @@ class _BannerAdViewState extends State<FlutterUnionadBannerView> {
     switch (call.method) {
     //显示广告
       case FlutterUnionadMethod.onShow:
-        Map map = call.arguments;
         if (mounted) {
           setState(() {
             _isShowAd = true;
-            if(map["width"] > 0){
-              _width = (map["width"]).toDouble();
-              _height = (map["height"]).toDouble();
-            }
+            // 始终保持请求宽高，避免轮播刷新时原生回传尺寸导致容器单向缩小或无限增高
+            _width = widget.width;
+            _height = widget.height;
           });
         }
         widget.callBack?.onShow!();

@@ -89,7 +89,8 @@ object UIUtils {
     fun px2dip(context: Context, pxValue: Float): Float {
         val scale = context.resources.displayMetrics.density
         var num = if (scale <= 0) 1f else scale
-        return pxValue / num + 0.5f
+        // 返回 Float 时不应加 0.5f，否则每次换算都会偏大 0.5dp 并引发反复递增
+        return pxValue / num
     }
 
     /**
