@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import com.bytedance.sdk.openadsdk.AdSlot
 import com.bytedance.sdk.openadsdk.CSJAdError
@@ -46,6 +47,8 @@ internal class SplashAdView(
     private var timeout: Int = 3500
 
     private var channel: MethodChannel?
+    // 标记 PlatformView 是否已销毁，拦截异步广告回调误操作视图或通道
+    private var isDisposed = false
 
     init {
         mCodeId = params["androidCodeId"] as String?
@@ -64,7 +67,7 @@ internal class SplashAdView(
         } else {
             viewHeight = height.toFloat()
         }
-        mContainer = FrameLayout(context)
+        mContainer = FrameLayout(activity)
         channel = MethodChannel(messenger, FlutterunionadViewConfig.splashAdView + "_" + id)
         loadSplashAd()
     }
@@ -99,15 +102,21 @@ internal class SplashAdView(
         mTTAdNative.loadSplashAd(adSlot, object : TTAdNative.CSJSplashAdListener {
 
             override fun onSplashLoadSuccess(p0: CSJSplashAd?) {
+                if (isDisposed) return
                 Log.e(TAG, "开屏广告加载成功")
             }
 
             override fun onSplashLoadFail(p0: CSJAdError?) {
+                if (isDisposed) return
                 Log.e(TAG, p0?.msg.toString())
                 channel?.invokeMethod("onFail", p0?.msg.toString())
             }
 
             override fun onSplashRenderSuccess(ad: CSJSplashAd?) {
+                if (isDisposed) {
+                    ad?.mediationManager?.destroy()
+                    return
+                }
                 Log.e(TAG, "开屏广告渲染成功")
                 if (ad == null) {
                     channel?.invokeMethod("onFail", "拉去广告失败")
@@ -118,6 +127,7 @@ internal class SplashAdView(
             }
 
             override fun onSplashRenderFail(p0: CSJSplashAd?, p1: CSJAdError?) {
+                if (isDisposed) return
                 Log.e(TAG, p1?.msg.toString())
                 channel?.invokeMethod("onFail", p1?.msg.toString())
             }
@@ -128,6 +138,7 @@ internal class SplashAdView(
     private fun showSplashAd() {
         mSplashAd?.setSplashAdListener(object : CSJSplashAd.SplashAdListener {
             override fun onSplashAdShow(p0: CSJSplashAd?) {
+                if (isDisposed) return
                 Log.e(TAG, "开屏广告展示")
                 channel?.invokeMethod("onShow", "开屏广告展示")
                 //获取ecpm
@@ -137,11 +148,13 @@ internal class SplashAdView(
             }
 
             override fun onSplashAdClick(p0: CSJSplashAd?) {
+                if (isDisposed) return
                 Log.e(TAG, "开屏广告点击")
                 channel?.invokeMethod("onClick", "开屏广告点击")
             }
 
             override fun onSplashAdClose(p0: CSJSplashAd?, closeType: Int) {
+                if (isDisposed) return
                 Log.e(TAG, "开屏广告结束$closeType")
                 //closeType 1跳过 2倒计时结束
                 if (closeType == 1) {
@@ -152,11 +165,23 @@ internal class SplashAdView(
             }
         })
         mContainer?.removeAllViews()
-        mContainer?.addView(mSplashAd?.splashView)
+        val splashView = mSplashAd?.splashView
+        if (splashView != null) {
+            (splashView.parent as? ViewGroup)?.removeView(splashView)
+            // 显式指定 MATCH_PARENT，确保 HCPP 下开屏视图填满宿主容器
+            val layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+            mContainer?.addView(splashView, layoutParams)
+        }
     }
 
     override fun dispose() {
+        isDisposed = true
+        channel = null
         mContainer?.removeAllViews()
         mSplashAd?.mediationManager?.destroy()
+        mSplashAd = null
     }
 }
