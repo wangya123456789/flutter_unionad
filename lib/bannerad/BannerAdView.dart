@@ -56,6 +56,13 @@ class _BannerAdViewState extends State<FlutterUnionadBannerView> {
   }
 
   @override
+  void dispose() {
+    _channel?.setMethodCallHandler(null);
+    _channel = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     if (!_isShowAd) {
       return Container();

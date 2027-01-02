@@ -86,7 +86,7 @@ object TTAdManagerHolder {
 
                     //是否允许SDK主动使用ACCESS_WIFI_STATE权限
                     override fun isCanUseWifiState(): Boolean {
-                        return androidPrivacy["isCanUsePhoneState"] as Boolean
+                        return androidPrivacy["isCanUseWifiState"] as Boolean
                     }
 
                     //当isCanUseWifiState=false时，可传入Mac地址信息

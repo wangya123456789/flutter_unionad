@@ -40,6 +40,8 @@ internal class BannerAdView(
     var viewWidth: Float
     var viewHeight: Float
     private var channel: MethodChannel?
+    // 标记 PlatformView 是否已销毁，拦截异步广告回调误操作视图或通道
+    private var isDisposed = false
 
 
     init {
@@ -79,12 +81,17 @@ internal class BannerAdView(
         val mTTAdNative = TTAdSdk.getAdManager().createAdNative(activity)
         mTTAdNative.loadBannerExpressAd(adSlot, object : NativeExpressAdListener {
             override fun onError(code: Int, message: String) {
+                if (isDisposed) return
                 Log.e(TAG, "广告拉取失败 $code $message")
                 mContainer.removeAllViews()
                 channel?.invokeMethod("onFail", message)
             }
 
             override fun onNativeExpressAdLoad(ads: List<TTNativeExpressAd>) {
+                if (isDisposed) {
+                    ads.forEach { it.destroy() }
+                    return
+                }
                 if (ads.isEmpty()) {
                     channel?.invokeMethod("onFail", "ads is empty")
                     return
@@ -123,11 +130,13 @@ internal class BannerAdView(
     private fun bindAdListener() {
         mBannerAd?.setExpressInteractionListener(object : TTNativeExpressAd.AdInteractionListener {
             override fun onAdClicked(p0: View?, p1: Int) {
+                if (isDisposed) return
                 Log.e(TAG, "广告点击")
                 channel?.invokeMethod("onClick", "")
             }
 
             override fun onAdShow(p0: View?, p1: Int) {
+                if (isDisposed) return
                 Log.e(TAG, "广告显示${bannerAdView?.measuredWidth} = ${bannerAdView?.measuredHeight}")
                 var width = bannerAdView?.measuredWidth?.toFloat()
                     ?.let { UIUtils.px2dip(context, it) } ?: viewWidth
@@ -141,11 +150,13 @@ internal class BannerAdView(
             }
 
             override fun onRenderFail(view: View, msg: String, code: Int) {
+                if (isDisposed) return
                 Log.e(TAG, "render fail: $code   $msg")
                 channel?.invokeMethod("onFail", msg)
             }
 
             override fun onRenderSuccess(p0: View?, p1: Float, p2: Float) {
+                if (isDisposed) return
                 Log.e(TAG, "渲染成功 ${bannerAdView?.width} = ${bannerAdView?.height}")
                 //获取ecpm·
                 var ecpmMap = EcpmUtil.toMap(mBannerAd?.mediationManager?.showEcpm)
@@ -154,6 +165,7 @@ internal class BannerAdView(
             }
 
             override fun onAdDismiss() {
+                if (isDisposed) return
                 Log.e(TAG, "关闭")
             }
 
@@ -191,6 +203,7 @@ internal class BannerAdView(
         mBannerAd?.setDislikeCallback(activity, object : TTAdDislike.DislikeInteractionCallback {
 
             override fun onSelected(p0: Int, p1: String?, p2: Boolean) {
+                if (isDisposed) return
                 Log.e(TAG, "点击 $p1")
                 //用户选择不喜欢原因后，移除广告展示
                 mContainer.removeAllViews()
@@ -208,7 +221,12 @@ internal class BannerAdView(
     }
 
     override fun dispose() {
-        Log.e(TAG, "广告释放")
-        //mBannerAd?.destroy()
+        if (isDisposed) return
+        isDisposed = true
+        Log.d(TAG, "广告释放")
+        channel = null
+        mContainer.removeAllViews()
+        mBannerAd?.destroy()
+        mBannerAd = null
     }
 }
